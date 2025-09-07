@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UniQ - Uniform Appointment System</title>
+    <!-- Corrected URLs for Tailwind CSS and Google Fonts -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+            color: #1f2937;
+        }
+        .container {
+            max-width: 1200px;
+            margin: auto;
+            padding: 2rem;
+            background-color: white;
+        }
+        .slot-card {
+            background-color: white;
+            padding: 1rem;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            transition: transform 0.2s, box-shadow 0.2s;
+            cursor: pointer;
+        }
+        .slot-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px rgba(0, 0, 0, 0.1);
+        }
+        .slot-button {
+            border: 1px solid #d1d5db;
+            padding: 0.5rem 1rem;
+            border-radius: 0.5rem;
+            transition: background-color 0.2s, border-color 0.2s, transform 0.1s;
+            cursor: pointer;
+        }
+        .slot-button:active {
+            transform: scale(0.95);
+        }
+        .slot-button.available {
+            background-color: #ecfdf5;
+            color: #065f46;
+        }
+        .slot-button.available:hover {
+            background-color: #d1fae5;
+        }
+        .slot-button.booked {
+            background-color: #fee2e2;
+            color: #991b1b;
+            cursor: not-allowed;
+        }
+        .slot-button.selected {
+            background-color: #3b82f6;
+            color: white;
+            border-color: #3b82f6;
+        }
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.4);
+            backdrop-filter: blur(5px);
+            animation: fadeIn 0.3s forwards;
+        }
+        .modal-content {
+            background-color: #fefefe;
+            margin: 15% auto;
+            padding: 20px;
+            border: 1px solid #888;
+            width: 80%;
+            max-width: 500px;
+            border-radius: 1rem;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            text-align: center;
+            animation: slideIn 0.3s forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes slideIn {
+            from { transform: translateY(-50px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .animated-section {
+            animation: fadeIn 0.5s forwards;
+        }
+        .text-gray-600 { color: #4b5563; }
+        .text-gray-800 { color: #1f2937; }
+        .text-gray-700 { color: #374151; }
+        .bg-gray-50 { background-color: #f9fafb; }
+        .bg-gray-200 { background-color: #e5e7eb; }
+        .bg-gray-100 { background-color: #f3f4f6; }
+    </style>
+    <!-- Simple QR code library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <!-- Chart.js library for graphs -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- HTML5-QRCODE library for scanning -->
+    <script src="https://unpkg.com/html5-qrcode"></script>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4 sm:p-6">
+    <div id="main-view" class="container bg-white rounded-xl shadow-lg p-6 sm:p-10 transition-all duration-300">
+        <header class="text-center mb-8">
+            <h1 class="text-4xl font-extrabold text-blue-600 mb-2">UniQ</h1>
+            <p class="text-gray-600 text-lg">Your uniform appointment and queue management platform</p>
+        </header>
+
+        <!-- Student View Section -->
+        <div id="student-view" class="animated-section">
+            <div class="flex justify-center gap-4 mb-6">
+                <button onclick="showBookingSection()" class="bg-blue-600 text-white font-semibold py-2 px-6 rounded-lg hover:bg-blue-700 transition-colors">Book Appointment</button>
+                <button onclick="showCheckAppointmentSection()" class="bg-indigo-600 text-white font-semibold py-2 px-6 rounded-lg hover:bg-indigo-700 transition-colors">View My Appointment</button>
+            </div>
+            
+            <!-- Booking Section -->
+            <div id="booking-section" class="animated-section">
+                <h2 class="text-2xl font-bold text-gray-800 mb-6">Book an Appointment</h2>
+                <div id="slots-container" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 mb-8">
+                    <!-- Slots will be rendered here by JavaScript -->
+                </div>
+
+                <form id="booking-form" class="bg-gray-50 p-6 rounded-lg shadow-inner">
+                    <h3 class="text-xl font-semibold text-gray-800 mb-4">Your Details</h3>
+                    <input type="hidden" id="staff-name-input" name="staff">
+                    <input type="hidden" id="time-slot-input" name="time">
+
+                    <div class="mb-4">
+                        <label for="student-name" class="block text-gray-700 font-medium mb-2">Full Name</label>
+                        <input type="text" id="student-name" name="studentName" required class="w-full p-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800">
+                    </div>
+                    <div class="mb-4">
+                        <label for="student-id" class="block text-gray-700 font-medium mb-2">Student ID</label>
+                        <input type="text" id="student-id" name="studentId" required class="w-full p-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800">
+                    </div>
+                    <div id="form-status" class="text-center text-red-500 font-semibold mb-4 hidden"></div>
+
+                    <button type="submit" id="book-button" class="w-full bg-blue-600 text-white font-semibold py-3 rounded-md hover:bg-blue-700 transition duration-300 disabled:opacity-50" disabled>
+                        Book Appointment
+                    </button>
+                </form>
+            </div>
+
+            <!-- Check Appointment Section -->
+            <div id="check-appointment-section" class="animated-section hidden">
+                <h2 class="text-2xl font-bold text-gray-800 mb-6">View My Appointment</h2>
+                <form id="check-appointment-form" class="bg-gray-50 p-6 rounded-lg shadow-inner">
+                    <div class="mb-4">
+                        <label for="check-student-id" class="block text-gray-700 font-medium mb-2">Student ID</label>
+                        <input type="text" id="check-student-id" name="checkStudentId" required class="w-full p-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800">
+                    </div>
+                    <div id="check-status" class="text-center text-red-500 font-semibold mb-4 hidden"></div>
+                    <button type="submit" class="w-full bg-indigo-600 text-white font-semibold py-3 rounded-md hover:bg-indigo-700 transition duration-300">
+                        Check Appointment
+                    </button>
+                </form>
+                <div id="view-appointment-result" class="mt-6 hidden bg-white p-6 rounded-xl shadow-lg">
+                    <!-- Appointment details will be displayed here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Confirmation Modal -->
+        <div id="confirmation-modal" class="modal">
+            <div class="modal-content">
+                <h3 class="text-2xl font-bold text-green-600 mb-4">Booking Confirmed!</h3>
+                <p class="text-gray-700 mb-4">Your appointment has been successfully booked. Please show this token and QR code to staff upon arrival.</p>
+                <div id="qr-code" class="flex justify-center mb-4"></div>
+                <p id="token-display" class="font-mono text-gray-900 text-xl font-bold mb-4"></p>
+                <div class="text-xs text-gray-500">
+                    <p>Note: This is a digital token. No need to print it. Just save this page or take a screenshot.</p>
+                </div>
+                <button onclick="closeModal()" class="mt-4 bg-gray-500 text-white font-semibold py-2 px-4 rounded-md hover:bg-gray-600">Close</button>
+            </div>
+        </div>
+
+        <!-- Admin View Section -->
+        <div id="admin-view" class="hidden">
+            <div class="flex justify-center gap-4 mb-6">
+                <button onclick="showAdminTable()" class="bg-gray-500 text-white font-semibold py-2 px-6 rounded-lg hover:bg-gray-600 transition-colors">View Appointments</button>
+                <button onclick="showScannerView()" class="bg-indigo-500 text-white font-semibold py-2 px-6 rounded-lg hover:bg-indigo-600 transition-colors">Scan QR Code</button>
+            </div>
+            
+            <div id="admin-table-view" class="bg-white p-6 rounded-xl shadow-lg">
+                <h2 class="text-2xl font-bold text-gray-800 mb-4">Admin Panel</h2>
+                <p class="text-gray-600 mb-6">All booked appointments are listed below.</p>
+                <table class="min-w-full bg-white rounded-md shadow-md overflow-hidden">
+                    <thead>
+                        <tr class="bg-gray-200">
+                            <th class="py-3 px-4 text-left font-semibold text-gray-700">Student Name</th>
+                            <th class="py-3 px-4 text-left font-semibold text-gray-700">Student ID</th>
+                            <th class="py-3 px-4 text-left font-semibold text-gray-700">Staff</th>
+                            <th class="py-3 px-4 text-left font-semibold text-gray-700">Time</th>
+                            <th class="py-3 px-4 text-left font-semibold text-gray-700">Token</th>
+                        </tr>
+                    </thead>
+                    <tbody id="admin-table-body" class="text-gray-800">
+                        <!-- Appointments will be rendered here -->
+                    </tbody>
+                </table>
+            </div>
+
+            <div id="qr-scanner-view" class="hidden bg-white p-6 rounded-xl shadow-lg">
+                <h2 class="text-2xl font-bold text-gray-800 mb-4">Scan QR Code</h2>
+                <p class="text-gray-600 mb-4">Point your camera at the student's QR code to find their booking.</p>
+                <div id="qr-reader" style="width: 100%; max-width: 500px; margin: auto;"></div>
+                <div id="scan-result" class="mt-4 p-4 rounded-lg bg-gray-100 hidden">
+                    <h3 class="text-xl font-bold mb-2 text-gray-800">Scan Result:</h3>
+                    <p id="scanned-info" class="text-gray-700"></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Graph View Section -->
+        <div id="graph-view" class="hidden">
+            <h2 class="text-2xl font-bold text-gray-800 mb-4">Appointment Data</h2>
+            <p class="text-gray-600 mb-6">Appointments booked per staff member.</p>
+            <div class="bg-white p-6 rounded-xl shadow-lg">
+                <canvas id="appointment-chart"></canvas>
+            </div>
+        </div>
+
+        <!-- View toggles -->
+        <div class="flex justify-center mt-8 space-x-4">
+            <button onclick="showStudentView()" class="bg-blue-600 text-white font-semibold py-2 px-6 rounded-lg hover:bg-blue-700 transition-colors">Student View</button>
+            <button onclick="showAdminView()" class="bg-gray-600 text-white font-semibold py-2 px-6 rounded-lg hover:bg-gray-700 transition-colors">Admin View</button>
+            <button onclick="showChartView()" class="bg-purple-600 text-white font-semibold py-2 px-6 rounded-lg hover:bg-purple-700 transition-colors">Appointment Graph</button>
+        </div>
+    </div>
+    
+    <script>
+        // Check for localStorage support
+        if (typeof(Storage) === "undefined") {
+            // Replaced alert() with a modal or inline message
+            document.getElementById('form-status').textContent = "Sorry, your browser does not support web storage. This application will not work correctly.";
+            document.getElementById('form-status').classList.remove('hidden');
+        }
+
+        const SLOTS_KEY = 'uniQ_slots';
+        const APPOINTMENTS_KEY = 'uniQ_appointments';
+        const staffData = {
+            "Anya Sharma": ["9:00 AM", "10:00 AM", "11:00 AM", "1:00 PM", "2:00 PM"],
+            "Ben Carter": ["9:30 AM", "10:30 AM", "11:30 AM", "1:30 PM", "2:30 PM"],
+            "Chloe Davis": ["9:00 AM", "10:00 AM", "11:00 AM", "1:00 PM", "2:00 PM"]
+        };
+        let appointments = JSON.parse(localStorage.getItem(APPOINTMENTS_KEY)) || [];
+        let chartInstance = null; // Variable to hold the chart instance
+        let html5QrCodeScanner = null; // Variable to hold the scanner instance
+
+        const slotsContainer = document.getElementById('slots-container');
+        const bookingForm = document.getElementById('booking-form');
+        const staffNameInput = document.getElementById('staff-name-input');
+        const timeSlotInput = document.getElementById('time-slot-input');
+        const bookButton = document.getElementById('book-button');
+        const formStatus = document.getElementById('form-status');
+        const modal = document.getElementById('confirmation-modal');
+        const qrCodeDiv = document.getElementById('qr-code');
+        const tokenDisplay = document.getElementById('token-display');
+
+        const studentView = document.getElementById('student-view');
+        const bookingSection = document.getElementById('booking-section');
+        const checkAppointmentSection = document.getElementById('check-appointment-section');
+        const checkAppointmentForm = document.getElementById('check-appointment-form');
+        const checkStatus = document.getElementById('check-status');
+        const viewAppointmentResult = document.getElementById('view-appointment-result');
+
+        const adminView = document.getElementById('admin-view');
+        const adminTableBody = document.getElementById('admin-table-body');
+        const adminTableView = document.getElementById('admin-table-view');
+        const qrScannerView = document.getElementById('qr-scanner-view');
+        const graphView = document.getElementById('graph-view');
+        const scanResultDiv = document.getElementById('scan-result');
+        const scannedInfoP = document.getElementById('scanned-info');
+
+        let selectedSlot = null;
+        let qr = null;
+
+        function renderSlots() {
+            slotsContainer.innerHTML = '';
+            for (const staff in staffData) {
+                const card = document.createElement('div');
+                card.className = 'slot-card';
+                card.innerHTML = `<h3 class="text-xl font-semibold text-gray-800 mb-2">${staff}</h3>`;
+
+                staffData[staff].forEach(time => {
+                    const isBooked = appointments.some(appt => appt.staff === staff && appt.time === time);
+                    const button = document.createElement('button');
+                    button.textContent = time;
+                    button.dataset.staff = staff;
+                    button.dataset.time = time;
+                    button.className = `slot-button text-sm font-medium transition-colors ${isBooked ? 'booked' : 'available'}`;
+                    button.disabled = isBooked;
+
+                    if (!isBooked) {
+                        button.addEventListener('click', () => selectSlot(button));
+                    }
+                    card.appendChild(button);
+                });
+                slotsContainer.appendChild(card);
+            }
+        }
+
+        function selectSlot(button) {
+            // Deselect previous slot
+            if (selectedSlot) {
+                selectedSlot.classList.remove('selected');
+            }
+            // Select new slot
+            selectedSlot = button;
+            selectedSlot.classList.add('selected');
+
+            // Update form inputs
+            staffNameInput.value = button.dataset.staff;
+            timeSlotInput.value = button.dataset.time;
+            bookButton.disabled = false;
+        }
+
+        function generateToken() {
+            return Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
+        }
+        
+        function showModal(token) {
+            tokenDisplay.textContent = token;
+            qrCodeDiv.innerHTML = ''; // Clear previous QR code
+            qr = new QRCode(qrCodeDiv, {
+                text: token,
+                width: 256,
+                height: 256,
+                colorDark : "#000000",
+                colorLight : "#ffffff",
+                correctLevel : QRCode.CorrectLevel.H
+            });
+            modal.style.display = 'block';
+        }
+
+        function closeModal() {
+            modal.style.display = 'none';
+        }
+
+        bookingForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            formStatus.classList.add('hidden');
+
+            if (!selectedSlot) {
+                formStatus.textContent = 'Please select a time slot.';
+                formStatus.classList.remove('hidden');
+                return;
+            }
+
+            const studentName = document.getElementById('student-name').value;
+            const studentId = document.getElementById('student-id').value;
+
+            // New check to ensure one student ID can only book one appointment
+            const existingAppointment = appointments.find(appt => appt.studentId === studentId);
+            if (existingAppointment) {
+                formStatus.textContent = `A booking with student ID ${studentId} already exists. One appointment per day is allowed.`;
+                formStatus.classList.remove('hidden');
+                return;
+            }
+
+            const token = generateToken();
+
+            const newAppointment = {
+                studentName,
+                studentId,
+                staff: selectedSlot.dataset.staff,
+                time: selectedSlot.dataset.time,
+                token
+            };
+
+            appointments.push(newAppointment);
+            localStorage.setItem(APPOINTMENTS_KEY, JSON.stringify(appointments));
+
+            // Update the UI
+            selectedSlot.classList.remove('selected', 'available');
+            selectedSlot.classList.add('booked');
+            selectedSlot.disabled = true;
+
+            // Reset form
+            bookingForm.reset();
+            bookButton.disabled = true;
+            selectedSlot = null;
+
+            // Show confirmation modal with QR code
+            showModal(token);
+        });
+
+        checkAppointmentForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            checkStatus.classList.add('hidden');
+            viewAppointmentResult.classList.add('hidden');
+            viewAppointmentResult.innerHTML = '';
+
+            const studentId = document.getElementById('check-student-id').value;
+            const foundAppointment = appointments.find(appt => appt.studentId === studentId);
+
+            if (foundAppointment) {
+                viewAppointmentResult.classList.remove('hidden');
+                viewAppointmentResult.innerHTML = `
+                    <h3 class="text-xl font-bold mb-2">Your Appointment Details:</h3>
+                    <p><strong>Staff:</strong> ${foundAppointment.staff}</p>
+                    <p><strong>Time:</strong> ${foundAppointment.time}</p>
+                    <p><strong>Token:</strong> ${foundAppointment.token}</p>
+                `;
+            } else {
+                checkStatus.textContent = "No appointment found for this student ID. Please check the ID or book a new appointment.";
+                checkStatus.classList.remove('hidden');
+            }
+        });
+
+        // Admin view functions
+        function renderAdminTable() {
+            adminTableBody.innerHTML = '';
+            appointments.forEach(appt => {
+                const row = document.createElement('tr');
+                row.className = 'border-b border-gray-200 hover:bg-gray-100';
+                row.innerHTML = `
+                    <td class="py-3 px-4">${appt.studentName}</td>
+                    <td class="py-3 px-4">${appt.studentId}</td>
+                    <td class="py-3 px-4">${appt.staff}</td>
+                    <td class="py-3 px-4">${appt.time}</td>
+                    <td class="py-3 px-4 font-mono text-xs">${appt.token}</td>
+                `;
+                adminTableBody.appendChild(row);
+            });
+        }
+
+        // QR Code Scanner Logic
+        function startQrScanner() {
+            html5QrCodeScanner = new Html5QrcodeScanner(
+                "qr-reader", { fps: 10, qrbox: 250 }
+            );
+            html5QrCodeScanner.render(onScanSuccess, onScanError);
+        }
+
+        function onScanSuccess(decodedText, decodedResult) {
+            html5QrCodeScanner.clear();
+            const foundAppointment = appointments.find(appt => appt.token === decodedText);
+
+            if (foundAppointment) {
+                scannedInfoP.innerHTML = `
+                    <p class="text-green-600 font-semibold">Match Found!</p>
+                    <p><strong>Student:</strong> ${foundAppointment.studentName}</p>
+                    <p><strong>Student ID:</strong> ${foundAppointment.studentId}</p>
+                    <p><strong>Staff:</strong> ${foundAppointment.staff}</p>
+                    <p><strong>Time:</strong> ${foundAppointment.time}</p>
+                `;
+                scanResultDiv.classList.add('bg-green-100');
+                scanResultDiv.classList.remove('bg-red-100');
+            } else {
+                scannedInfoP.innerHTML = `<p class="text-red-600 font-semibold">Booking not found for this token.</p>`;
+                scanResultDiv.classList.add('bg-red-100');
+                scanResultDiv.classList.remove('bg-green-100');
+            }
+            scanResultDiv.classList.remove('hidden');
+        }
+
+        function onScanError(errorMessage) {
+            // Optional: Handle scan error
+        }
+
+        // Chart functions
+        function renderChart() {
+            const staffCounts = {};
+            appointments.forEach(appt => {
+                staffCounts[appt.staff] = (staffCounts[appt.staff] || 0) + 1;
+            });
+            const labels = Object.keys(staffCounts);
+            const data = Object.values(staffCounts);
+
+            const ctx = document.getElementById('appointment-chart').getContext('2d');
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+
+            chartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Number of Appointments',
+                        data: data,
+                        backgroundColor: 'rgba(59, 130, 246, 0.5)',
+                        borderColor: 'rgba(59, 130, 246, 1)',
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Appointments'
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function stopAllViews() {
+            if (html5QrCodeScanner) {
+                html5QrCodeScanner.stop().catch(err => {
+                    console.error("Failed to stop scanner:", err);
+                });
+            }
+            studentView.classList.add('hidden');
+            adminView.classList.add('hidden');
+            graphView.classList.add('hidden');
+        }
+
+        function showStudentView() {
+            stopAllViews();
+            studentView.classList.remove('hidden');
+            bookingSection.classList.remove('hidden');
+            checkAppointmentSection.classList.add('hidden');
+            renderSlots();
+        }
+
+        function showBookingSection() {
+            bookingSection.classList.remove('hidden');
+            checkAppointmentSection.classList.add('hidden');
+            renderSlots();
+        }
+
+        function showCheckAppointmentSection() {
+            bookingSection.classList.add('hidden');
+            checkAppointmentSection.classList.remove('hidden');
+        }
+
+        function showAdminView() {
+            stopAllViews();
+            adminView.classList.remove('hidden');
+            adminTableView.classList.remove('hidden');
+            qrScannerView.classList.add('hidden');
+            renderAdminTable();
+        }
+
+        function showAdminTable() {
+            qrScannerView.classList.add('hidden');
+            adminTableView.classList.remove('hidden');
+            if (html5QrCodeScanner) {
+                html5QrCodeScanner.stop().catch(err => {
+                    console.error("Failed to stop scanner:", err);
+                });
+            }
+            renderAdminTable();
+        }
+        
+        function showScannerView() {
+            adminTableView.classList.add('hidden');
+            qrScannerView.classList.remove('hidden');
+            startQrScanner();
+        }
+        
+        function showChartView() {
+            stopAllViews();
+            graphView.classList.remove('hidden');
+            renderChart();
+        }
+
+        // Initial render on page load
+        document.addEventListener('DOMContentLoaded', () => {
+            showStudentView();
+        });
+    </script>
+</body>
+</html>
